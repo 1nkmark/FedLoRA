@@ -1,0 +1,31 @@
+# Source-only allowlist. Generated data, checkpoints, results, and local notes
+# remain ignored even when they are placed inside a source directory.
+*
+!.gitignore
+!.gitattributes
+!README.md
+!LICENSE
+!THIRD_PARTY_NOTICES.md
+!requirements.txt
+!fedclip/
+fedclip/*
+!fedclip/*.py
+!tests/
+tests/*
+!tests/*.py
+!docs/
+docs/*
+!docs/*.md
+!experiments/
+experiments/*
+!experiments/ablation.json
+!experiments/main.json
+!experiments/heterogeneity.json
+!experiments/imbalance.json
+!experiments/lambda.json
+!experiments/interventions.json
+!experiments/pareto.json
+!experiments/training_deployment.json
+!experiments/centralized.json
+!experiments/reference_budget.json
+!experiments/table1.json

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "name": "Table 1",
+  "datasets": [
+    "cifar100",
+    "places"
+  ],
+  "seeds": [
+    42
+  ],
+  "data_seed": 42,
+  "concentrations": [
+    0.5
+  ],
+  "imbalances": [
+    100
+  ],
+  "methods": [
+    "FedAvg",
+    "FFA-LoRA",
+    "LoRA-FAIR",
+    "Fed-GraB",
+    "FedPuReL_GM"
+  ],
+  "studies": [],
+  "table1": true
+}
