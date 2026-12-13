@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+base="$(cd ../.. && pwd)"
+export PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 OMP_NUM_THREADS=2
+export TMPDIR="$base/tmp" XDG_CACHE_HOME="$base/cache/fedlora"
+export MPLCONFIGDIR="$XDG_CACHE_HOME/matplotlib"
+export CIFAR="$base/datasets/fedlora/cifar" PLACES="$base/datasets/fedlora/places"
+export MODEL="$base/cache/clip" CHECK="$base/outputs/FedLoRA/preflight"
+export OUT="$base/outputs/FedLoRA/table1"
+py="$base/envs/fedlora/bin/python"
+mkdir -p "$TMPDIR" "$MPLCONFIGDIR" "$CHECK" "$OUT"
+export CUDA_VISIBLE_DEVICES=""
+case "${1:-}" in
+    plan|env|report|cpu)
+        [[ $# == 1 ]] || exit 2 ;;
+    check|zero|smoke|round|run)
+        [[ $# == 2 || $# == 3 ]] && [[ ${!#} =~ ^[0-9]+$ ]] || { echo 'Use ./table1 check [cifar|places] GPU'; exit 2; }
+        nvidia-smi
+        uuid=$(nvidia-smi -i "${!#}" --query-gpu=uuid --format=csv,noheader)
+        [[ $uuid == GPU-* ]] || exit 2
+        export CUDA_VISIBLE_DEVICES="$uuid"
+        echo "GPU ${!#} $uuid"
+        set -- "${@:1:$#-1}" ;;
+    *) echo 'Usage: ./table1 env|plan|report|cpu OR ./table1 check|zero|smoke|round|run [cifar|places] GPU'; exit 2 ;;
+esac
+logs="$CHECK"
+if [[ $1 == run || $1 == report ]]; then logs="$OUT"; fi
+log="$logs/$1-$(date +%Y%m%d-%H%M%S)-$$.log"
+echo "$log"
+"$py" table1_jobs.py "$@" 2>&1 | tee "$log"

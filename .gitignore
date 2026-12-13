@@ -29,3 +29,6 @@ experiments/*
 !experiments/centralized.json
 !experiments/reference_budget.json
 !experiments/table1.json
+!table1
+!preflight.py
+!table1_jobs.py

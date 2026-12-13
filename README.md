@@ -1,5 +1,7 @@
 # Federated CLIP/LoRA with G1-P
 
+[Table 1 服务器命令](docs/Table1_服务器前置验证.md) · `./table1 check 2` · `./table1 run 2`
+
 Source code for module-level G1-P deployment calibration of federated CLIP/LoRA
 models on CIFAR-100-LT and Places-LT. The pipeline trains a global model, estimates
 module responses using unlabeled local training images, and merges calibrated

@@ -1,5 +1,7 @@
 # Table 1 reproduction
 
+[服务器短命令](Table1_服务器前置验证.md) · The commands below are the portable alternative.
+
 Run from the checkout with the pinned environment. Use a fresh output directory.
 CIFAR_ROOT contains cifar-100-python. PLACES_ROOT contains data_256,
 val_256 and the two official lists. Use read-only inputs and a writable model cache.
