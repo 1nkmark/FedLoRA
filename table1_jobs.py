@@ -1,5 +1,6 @@
 """Launch validation or formal Table 1 jobs from the project root."""
 import argparse
+from contextlib import ExitStack, contextmanager
 import fcntl
 import hashlib
 import json
@@ -40,6 +41,23 @@ def build(recipe):
     return commands(recipe, args)
 
 
+@contextmanager
+def dataset_locks(root, datasets):
+    """Share the legacy lock to exclude older runners, then lock each dataset."""
+    with ExitStack() as stack:
+        files = [(".lock", fcntl.LOCK_SH)]
+        files.extend((f".{ds}.lock", fcntl.LOCK_EX) for ds in sorted(set(datasets)))
+        descriptors = []
+        for name, mode in files:
+            handle = stack.enter_context((root/name).open("a"))
+            try:
+                fcntl.flock(handle, mode | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise SystemExit(f"Table 1 busy ({name}). Wait for the active job to finish.") from None
+            descriptors.append(handle.fileno())
+        yield tuple(descriptors)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("job", choices="env plan cpu report check zero smoke round run".split())
@@ -47,6 +65,8 @@ def main():
     args = parser.parse_args()
     job = args.job
     recipe = json.loads(Path("experiments/table1.json").read_text())
+    if job == "report" and args.dataset:
+        parser.error("report requires both datasets")
     if args.dataset:
         recipe["datasets"] = ["cifar100" if args.dataset == "cifar" else "places"]
     root = Path(env["OUT"])
@@ -56,18 +76,18 @@ def main():
             print(*cmd)
         print(len(plan), "commands")
         return
-    if job in ("env", "check", "cpu", "run"):
+    if job in ("env", "check", "cpu"):
         verify()
     if job == "env":
         return
     if job in ("run", "report"):
-        # Keep shared splits, zero-shot predictions and reports consistent.
-        with (root/".lock").open("a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with dataset_locks(root, recipe["datasets"]) as locks:
             if job == "run":
+                verify()
                 for cmd in build(recipe):
                     print(*cmd)
-                    subprocess.run(cmd, check=True)
+                    # Keep the locks if the launcher exits while a child is writing.
+                    subprocess.run(cmd, check=True, pass_fds=locks)
                 if args.dataset:
                     print("DATASET_DONE", args.dataset)
                     return

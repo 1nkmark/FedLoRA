@@ -11,12 +11,15 @@ export OUT="$base/outputs/FedLoRA/table1"
 py="$base/envs/fedlora/bin/python"
 mkdir -p "$TMPDIR" "$MPLCONFIGDIR" "$CHECK" "$OUT"
 export CUDA_VISIBLE_DEVICES=""
+gpu=""
 case "${1:-}" in
     plan|env|report|cpu)
         [[ $# == 1 ]] || exit 2 ;;
     check|zero|smoke|round|run)
         [[ $# == 2 || $# == 3 ]] && [[ ${!#} =~ ^[0-9]+$ ]] || { echo 'Use ./table1 check [cifar|places] GPU'; exit 2; }
-        nvidia-smi
+        if [[ $# == 3 && $2 != cifar && $2 != places ]]; then exit 2; fi
+        gpu=${!#}
+        nvidia-smi -i "$gpu" --query-gpu=index,name,memory.free,utilization.gpu --format=csv
         uuid=$(nvidia-smi -i "${!#}" --query-gpu=uuid --format=csv,noheader)
         [[ $uuid == GPU-* ]] || exit 2
         export CUDA_VISIBLE_DEVICES="$uuid"
@@ -26,6 +29,10 @@ case "${1:-}" in
 esac
 logs="$CHECK"
 if [[ $1 == run || $1 == report ]]; then logs="$OUT"; fi
-log="$logs/$1-$(date +%Y%m%d-%H%M%S)-$$.log"
+if [[ -n ${gpu:-} ]]; then
+    logs="$logs/${2:-both}"
+    mkdir -p "$logs"
+fi
+log="$logs/$1-gpu${gpu:-none}-$(date +%Y%m%d-%H%M%S)-$$.log"
 echo "$log"
 "$py" table1_jobs.py "$@" 2>&1 | tee "$log"

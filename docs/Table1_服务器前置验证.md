@@ -2,7 +2,7 @@
 
 ## 日常只需两条命令
 
-登录服务器后进入项目，查看空闲卡。脚本自动选择项目环境、数据、模型和输出目录。 GPU 命令最后的 `2` 是物理显卡编号，可换成其他空闲卡。
+登录服务器后进入项目，查看显卡状态。脚本自动选择项目环境、数据、模型和输出目录。 GPU 命令最后的 `2` 是物理显卡编号，可换成其他可用卡。
 
 ```bash
 cd /data/jch/projects/FedLoRA
@@ -47,12 +47,28 @@ CSV 的 `_draft` 是初稿数值，`_error_pp` 为实测减初稿的百分点差
 | 只跑 Places-LT 正式实验 | `./table1 run places 2` |
 | 分开跑完两个数据集后汇总 | `./table1 report` |
 
-按数据集运行时也要串行，正式任务共享输出锁。每条 GPU 命令只使用一张卡，内部显示 cuda:0 正常。选择空闲卡由操作者负责。
+## 双卡并行
+
+在两个独立终端或 tmux 窗口进入项目。验证通过后分别执行以下命令。
+
+终端 A
+```bash
+./table1 run cifar 0
+```
+
+终端 B
+```bash
+./table1 run places 1
+```
+
+两边都显示 `DATASET_DONE` 后执行 `./table1 report`。单个任务失败时只重跑该任务。断点沿用各数据集和训练器原有的 latest.pt。重复启动同一数据集会提示 busy；全量 run 和 report 需要同时取得两个数据集的锁。
+
+脚本显示剩余显存和利用率，不按利用率拦截。服务器允许共享时可选择已有任务的卡，注意显存不足会导致 OOM。程序内部显示 cuda:0 正常。训练仍使用 batch 32、FP32 和原 LoRA 配置。
 
 ## 中断、日志与异常
 
 - 长任务建议先运行 `tmux new -s fedlora`，进入项目再启动。按 Ctrl+B 后按 D 离开，用 `tmux attach -t fedlora` 返回。
 - 正式任务中断后重跑原命令。训练从各方法的 latest.pt 恢复，已经训练完成的方法会重新执行校准与评估。预检从头运行。不要在恢复期间切换源码、环境或数据。
-- 日志在 `/data/jch/outputs/FedLoRA/preflight/` 和 `/data/jch/outputs/FedLoRA/table1/`，每次启动打印具体路径。
+- 日志在 `/data/jch/outputs/FedLoRA/preflight/` 和 `/data/jch/outputs/FedLoRA/table1/`，GPU 日志按 cifar、places 或 both 分目录，文件名含物理卡号。每次启动打印具体路径。
 - 出现 `REVIEW_DIFFERENCE` 表示 Zero-Shot 至少一项保留两位小数后与初稿不同，验证停止。先查看日志中的 diff_pp，核对类别名、划分、预处理和权重。可用 `./table1 zero places 2` 单独复查。正式命令独立运行，不自动判定此前是否已验证。
 - 脚本按当前服务器目录布局查找同一工作根目录下的 envs/fedlora、datasets/fedlora/{cifar,places} 和 cache/clip，无需下载数据。
